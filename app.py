@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 
 from pypdf import PdfReader
+from modules.finance.metrics import calculate_financial_metrics
 
 
 # ==========================================
@@ -56,7 +57,44 @@ st.markdown(
     unsafe_allow_html=True
 )
 
+def render_financial_analysis(data, button_key):
 
+    st.divider()
+
+    st.subheader("Financial Intelligence Engine")
+
+    if st.button(
+        "Calculate Financial Metrics",
+        key=button_key
+    ):
+
+        try:
+
+            result = calculate_financial_metrics(data)
+
+            display_columns = [
+                "period",
+                "revenue",
+                "gross_profit",
+                "operating_profit",
+                "profit_before_tax",
+                "net_profit",
+                "gross_margin_pct",
+                "operating_margin_pct",
+                "net_margin_pct",
+                "revenue_growth_pct"
+            ]
+
+            st.success("Financial calculations completed!")
+
+            st.dataframe(
+                result[display_columns].round(2),
+                use_container_width=True
+            )
+
+        except ValueError as error:
+
+            st.error(f"Financial analysis error: {error}")
 # ==========================================
 # 3. SIDEBAR NAVIGATION
 # ==========================================
@@ -237,7 +275,10 @@ elif page == "Financial Research":
                         "Duplicate Rows:",
                         int(df.duplicated().sum())
                     )
-
+                    render_financial_analysis(
+                        df,
+                        "calculate_csv_metrics"
+                    )
             except Exception as error:
 
                 st.error(f"Unable to process CSV: {error}")
@@ -283,7 +324,10 @@ elif page == "Financial Research":
                         "Duplicate Rows:",
                         int(df.duplicated().sum())
                     )
-
+                    render_financial_analysis(
+                        df,
+                        "calculate_excel_metrics"
+                    )
                     st.caption(
                         "Currently, the first worksheet is processed."
                     )
