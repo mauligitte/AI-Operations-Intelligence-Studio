@@ -1,5 +1,6 @@
 import streamlit as st
-import pandas as pd
+import pandas as pd 
+from io import BytesIO
 
 from pypdf import PdfReader
 from modules.finance.metrics import calculate_financial_metrics
@@ -72,6 +73,85 @@ def render_financial_analysis(data, button_key):
 
             result = calculate_financial_metrics(data)
 
+            latest = result.iloc[-1]
+
+            st.success("Financial calculations completed!")
+
+            st.subheader(
+                f"Financial Performance: {latest['period']}"
+            )
+
+            st.caption(
+                "KPI cards display figures from the last row "
+                "of the uploaded dataset."
+            )
+
+            # ROW 1: FINANCIAL PERFORMANCE
+
+            col1, col2, col3, col4 = st.columns(4)
+
+            col1.metric(
+                "Revenue",
+                f"₹{latest['revenue']:,.0f}"
+            )
+
+            col2.metric(
+                "Gross Profit",
+                f"₹{latest['gross_profit']:,.0f}"
+            )
+
+            col3.metric(
+                "Operating Profit",
+                f"₹{latest['operating_profit']:,.0f}"
+            )
+
+            col4.metric(
+                "Net Profit",
+                f"₹{latest['net_profit']:,.0f}"
+            )
+
+            # ROW 2: PROFITABILITY
+
+            st.divider()
+
+            st.subheader("Profitability Indicators")
+
+            col1, col2, col3, col4 = st.columns(4)
+
+            col1.metric(
+                "Gross Margin",
+                f"{latest['gross_margin_pct']:.2f}%"
+            )
+
+            col2.metric(
+                "Operating Margin",
+                f"{latest['operating_margin_pct']:.2f}%"
+            )
+
+            col3.metric(
+                "Net Margin",
+                f"{latest['net_margin_pct']:.2f}%"
+            )
+
+            growth = latest["revenue_growth_pct"]
+
+            growth_display = (
+                "N/A"
+                if pd.isna(growth)
+                else f"{growth:.2f}%"
+            )
+
+            col4.metric(
+                "Revenue Growth",
+                growth_display
+            )
+
+            # FINANCIAL TABLE
+
+            st.divider()
+
+            st.subheader("Period-wise Financial Analysis")
+
             display_columns = [
                 "period",
                 "revenue",
@@ -85,16 +165,126 @@ def render_financial_analysis(data, button_key):
                 "revenue_growth_pct"
             ]
 
-            st.success("Financial calculations completed!")
-
             st.dataframe(
                 result[display_columns].round(2),
-                use_container_width=True
+                width="stretch"
             )
 
-        except ValueError as error:
+            # FINANCIAL PERFORMANCE CHARTS
 
-            st.error(f"Financial analysis error: {error}")
+            st.divider()
+
+            st.subheader("Financial Performance Trends")
+
+            chart_col1, chart_col2 = st.columns(2)
+
+            # REVENUE TREND
+
+            with chart_col1:
+
+                st.subheader("Revenue Trend")
+
+                revenue_chart = result.set_index("period")[
+                    ["revenue"]
+                ]
+
+                st.line_chart(revenue_chart)
+
+            # PROFITABILITY TREND
+
+            with chart_col2:
+
+                st.subheader("Profitability Trend")
+
+                profit_chart = result.set_index("period")[
+                    [
+                        "gross_profit",
+                        "operating_profit",
+                        "net_profit"
+                    ]
+                ]
+
+                st.line_chart(profit_chart)
+
+            # PROFIT MARGIN TREND
+
+            st.subheader("Profit Margin Trends")
+
+            margin_chart = result.set_index("period")[
+                [
+                    "gross_margin_pct",
+                    "operating_margin_pct",
+                    "net_margin_pct"
+                ]
+            ]
+
+            st.line_chart(margin_chart)
+            # EXCEL FINANCIAL REPORT EXPORT
+
+            st.divider()
+
+            st.subheader("Download Financial Report")
+
+            summary_data = {
+                "Period": [latest["period"]] * 8,
+
+                "Metric": [
+                    "Revenue",
+                    "Gross Profit",
+                    "Operating Profit",
+                    "Profit Before Tax",
+                    "Net Profit",
+                    "Gross Margin (%)",
+                    "Operating Margin (%)",
+                    "Net Margin (%)"
+                ],
+
+                "Value": [
+                    latest["revenue"],
+                    latest["gross_profit"],
+                    latest["operating_profit"],
+                    latest["profit_before_tax"],
+                    latest["net_profit"],
+                    latest["gross_margin_pct"],
+                    latest["operating_margin_pct"],
+                    latest["net_margin_pct"]
+                ]
+            }
+
+            summary_df = pd.DataFrame(summary_data)
+
+            excel_buffer = BytesIO()
+
+            with pd.ExcelWriter(
+                excel_buffer,
+                engine="openpyxl"
+            ) as writer:
+
+                summary_df.to_excel(
+                    writer,
+                    sheet_name="KPI Summary",
+                    index=False
+                )
+
+                result.round(2).to_excel(
+                    writer,
+                    sheet_name="Financial Analysis",
+                    index=False
+                )
+
+            st.download_button(
+                label="Download Financial Report",
+                data=excel_buffer.getvalue(),
+                file_name="financial_analysis_report.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key=f"download_{button_key}",
+                on_click="ignore"
+            )
+        except (ValueError, KeyError) as error:
+
+            st.error(
+                f"Financial analysis error: {error}"
+            )
 # ==========================================
 # 3. SIDEBAR NAVIGATION
 # ==========================================
