@@ -4,7 +4,7 @@ from io import BytesIO
 
 from pypdf import PdfReader
 from modules.finance.metrics import calculate_financial_metrics
-
+from core.ai_client import chat_with_local_ai
 
 # ==========================================
 # 1. APPLICATION CONFIGURATION
@@ -72,7 +72,15 @@ def render_financial_analysis(data, button_key):
         try:
 
             result = calculate_financial_metrics(data)
+            # STORE FINANCIAL RESULTS FOR AI ANALYSIS
 
+            st.session_state["financial_analysis_result"] = result.copy()
+
+            st.session_state["financial_analysis_source"] = (
+                "CSV"
+                if button_key == "calculate_csv_metrics"
+                else "Excel"
+            )
             latest = result.iloc[-1]
 
             st.success("Financial calculations completed!")
@@ -97,17 +105,17 @@ def render_financial_analysis(data, button_key):
 
             col2.metric(
                 "Gross Profit",
-                f"₹{latest['gross_profit']:,.0f}"
+                f"{latest['gross_profit']:,.0f}"
             )
 
             col3.metric(
                 "Operating Profit",
-                f"₹{latest['operating_profit']:,.0f}"
+                f"{latest['operating_profit']:,.0f}"
             )
 
             col4.metric(
                 "Net Profit",
-                f"₹{latest['net_profit']:,.0f}"
+                f"{latest['net_profit']:,.0f}"
             )
 
             # ROW 2: PROFITABILITY
@@ -585,7 +593,261 @@ elif page == "Financial Research":
             except Exception as error:
 
                 st.error(f"Unable to process PDF: {error}")
+       # ==========================================
+    # LOCAL AI RESEARCH ASSISTANT
+    # ==========================================
 
+    st.divider()
+
+    st.header("🤖 Local AI Research Assistant")
+
+    st.caption(
+        "Powered by Qwen3 4B Instruct through local Ollama."
+    )
+
+    st.warning(
+        "AI-generated insights are for research assistance. "
+        "Verify financial information independently."
+    )
+
+    # CHECK AVAILABILITY OF CALCULATED FINANCIAL DATA
+
+    saved_result = st.session_state.get(
+        "financial_analysis_result"
+    )
+
+    has_financial_data = (
+        isinstance(saved_result, pd.DataFrame)
+        and not saved_result.empty
+    )
+
+    # INITIALIZE AI RESPONSE
+
+    if "local_ai_response" not in st.session_state:
+        st.session_state.local_ai_response = ""
+
+    # ANALYSIS MODE
+
+    analysis_modes = ["General Question"]
+
+    if has_financial_data:
+        analysis_modes.append(
+            "Analyze Uploaded Financial Data"
+        )
+
+    selected_mode = st.radio(
+        "Choose AI Analysis Mode",
+        analysis_modes,
+        horizontal=True,
+        key="local_ai_analysis_mode"
+    )
+
+    if has_financial_data:
+
+        source_type = st.session_state.get(
+            "financial_analysis_source",
+            "Uploaded File"
+        )
+
+        st.success(
+            f"Financial data available: {source_type} | "
+            f"{len(saved_result)} periods"
+        )
+
+    else:
+
+        st.info(
+            "Upload a CSV or Excel file and calculate "
+            "financial metrics to enable data-aware AI analysis."
+        )
+
+    # USER INPUT FORM
+
+    with st.form("local_ai_research_form"):
+
+        ai_prompt = st.text_area(
+            "Ask your financial research question",
+            placeholder=(
+                "Example: Analyze my company's profitability "
+                "and explain the revenue trends."
+            ),
+            height=120
+        )
+
+        submitted = st.form_submit_button(
+            "Generate AI Response",
+            type="primary",
+            width="stretch"
+        )
+
+    # PROCESS USER REQUEST
+
+    if submitted:
+
+        if not ai_prompt.strip():
+
+            st.warning(
+                "Please enter a question first."
+            )
+
+        else:
+
+            try:
+
+                # GENERAL QUESTION MODE
+
+                if selected_mode == "General Question":
+
+                    ai_request = ai_prompt.strip()
+
+                # FINANCIAL DATA ANALYSIS MODE
+
+                else:
+
+                    current_result = st.session_state.get(
+                        "financial_analysis_result"
+                    )
+
+                    if (
+                        not isinstance(current_result, pd.DataFrame)
+                        or current_result.empty
+                    ):
+
+                        st.error(
+                            "No calculated financial data is available. "
+                            "Please upload a file and calculate metrics."
+                        )
+
+                        ai_request = None
+
+                    else:
+
+                        # LIMIT CONTEXT TO LATEST 50 RECORDS
+
+                        context_data = current_result.tail(50)
+
+                        financial_data_json = context_data.to_json(
+                            orient="records",
+                            indent=2
+                        )
+
+                        omitted_rows = (
+                            len(current_result)
+                            - len(context_data)
+                        )
+
+                        source_type = st.session_state.get(
+                            "financial_analysis_source",
+                            "Uploaded File"
+                        )
+
+                        ai_request = f"""
+You are analyzing financial data calculated
+by the Python Financial Intelligence Engine.
+
+DATA SOURCE:
+{source_type}
+
+TOTAL CALCULATED PERIODS:
+{len(current_result)}
+
+RECORDS INCLUDED:
+{len(context_data)}
+
+ADDITIONAL CONTEXT:
+{omitted_rows} earlier records were omitted.
+The included records represent the latest available periods.
+
+CALCULATED FINANCIAL DATA:
+
+{financial_data_json}
+
+IMPORTANT ANALYSIS RULES:
+
+1. Use only the financial data supplied in the JSON.
+
+2. Never assume or introduce a currency.
+
+3. Report all supplied financial periods in chronological order.
+
+4. Report every available revenue growth value against its correct period.
+
+5. Clearly identify null values as unavailable.
+
+6. Never invent missing financial figures.
+
+7. Never attribute a financial change to a specific business cause unless the supplied data directly proves it.
+
+8. Do not use terms such as operational efficiency, pricing power, cost control, or contribution margin unless sufficient supporting data is available.
+
+9. Describe margin changes only as numerical observations. Do not interpret them as proof of improved efficiency.
+
+10. If the required columns are available, calculate COGS and operating expenses trends using the supplied figures. Do not incorrectly label calculable information as missing.
+
+11. Separate directly observed facts from interpretations.
+
+12. Keep interpretations limited to what the supplied figures directly support.
+
+13. Do not claim that no assumptions or inferences were made when unsupported interpretations are included.
+
+14. Identify missing historical periods accurately. Do not describe supplied periods as missing.
+
+15. Do not make unsupported industry comparisons or benchmark claims.
+
+16. Check that observations, missing information, limitations, and conclusions do not contradict one another.
+
+17. Keep the analysis concise, accurate, and professional.
+
+18. Do not use causal wording such as "reflecting",
+    "indicating", "suggesting", or "due to" unless
+    the supplied data directly supports the cause.
+
+19. Do not append unrelated text, metadata,
+    UI labels, debug output, or extra tables
+    after the financial analysis.
+
+20. The final response must end with the conclusion
+    of the financial analysis and contain no
+    additional content afterward.
+USER QUESTION:
+
+{ai_prompt.strip()}
+
+Provide a structured, concise and professional
+financial research analysis.
+"""
+
+                if ai_request:
+
+                    st.session_state.local_ai_response = ""
+
+                    with st.spinner(
+                        "Qwen3 is analyzing your financial information..."
+                    ):
+
+                        st.session_state.local_ai_response = (
+                            chat_with_local_ai(ai_request)
+                        )
+
+            except (RuntimeError, ValueError) as error:
+
+                st.session_state.local_ai_response = ""
+
+                st.error(
+                    f"AI Assistant Error: {error}"
+                )
+
+    # DISPLAY AI RESPONSE
+
+    if st.session_state.local_ai_response:
+
+        st.divider()
+
+        st.subheader("AI Generated Financial Insights")
+
+        st.markdown(
+            st.session_state.local_ai_response
+        )
 
 # ==========================================
 # 6. FUTURE MODULES
