@@ -855,16 +855,159 @@ financial research analysis.
 
 elif page == "Business Development":
 
+    from modules.business.lead_scoring import score_leads
+
     st.title("📈 Business Development Intelligence")
-
-    st.info(
-        "This workspace is planned for a future release."
-    )
-
     st.write(
-        "Planned capabilities include lead analysis, "
-        "customer classification and follow-up recommendations."
+        "Upload your lead data to calculate BANT-based lead scores "
+        "and identify high-priority business opportunities."
     )
+
+    st.subheader("1. Upload Lead Data")
+
+    uploaded_file = st.file_uploader(
+        "Upload CSV or Excel file",
+        type=["csv", "xlsx"],
+        key="business_lead_upload",
+    )
+
+    if uploaded_file is not None:
+
+        try:
+            if uploaded_file.name.lower().endswith(".csv"):
+                lead_data = pd.read_csv(uploaded_file)
+            else:
+                lead_data = pd.read_excel(uploaded_file)
+
+            if lead_data.empty:
+                st.warning("The uploaded file contains no lead records.")
+
+            else:
+                st.success(
+                    f"Loaded {len(lead_data)} lead records successfully."
+                )
+
+                st.subheader("2. Lead Data Preview")
+                st.dataframe(
+                    lead_data.head(10),
+                    use_container_width=True,
+                )
+
+                st.subheader("3. BANT Lead Scoring")
+
+                required_fields = [
+                    "budget",
+                    "need",
+                    "decision_maker",
+                    "timeline",
+                ]
+
+                missing_fields = [
+                    field for field in required_fields
+                    if field not in lead_data.columns
+                ]
+
+                if missing_fields:
+                    st.info(
+                        "Some BANT columns are missing: "
+                        + ", ".join(missing_fields)
+                        + ". These fields will be treated as missing data."
+                    )
+
+                scored_data = score_leads(lead_data)
+
+                total_leads = len(scored_data)
+
+                high_priority = (
+                    scored_data["lead_priority"] == "High"
+                ).sum()
+
+                medium_priority = (
+                    scored_data["lead_priority"] == "Medium"
+                ).sum()
+
+                low_priority = (
+                    scored_data["lead_priority"] == "Low"
+                ).sum()
+
+                insufficient_data = (
+                    scored_data["lead_priority"] == "Insufficient data"
+                ).sum()
+
+                col1, col2, col3, col4 = st.columns(4)
+
+                col1.metric("Total Leads", total_leads)
+                col2.metric("High Priority", int(high_priority))
+                col3.metric("Medium Priority", int(medium_priority))
+                col4.metric("Low Priority", int(low_priority))
+
+                st.subheader("4. Lead Priority Distribution")
+
+                priority_counts = scored_data[
+                    "lead_priority"
+                ].value_counts()
+
+                st.bar_chart(priority_counts)
+
+                st.subheader("5. Scored Lead Records")
+
+                priority_filter = st.selectbox(
+                    "Filter leads by priority",
+                    [
+                        "All",
+                        "High",
+                        "Medium",
+                        "Low",
+                        "Insufficient data",
+                    ],
+                )
+
+                if priority_filter == "All":
+                    filtered_data = scored_data
+                else:
+                    filtered_data = scored_data[
+                        scored_data["lead_priority"] == priority_filter
+                    ]
+
+                st.dataframe(
+                    filtered_data,
+                    use_container_width=True,
+                )
+
+                st.caption(
+                    f"Leads with insufficient data: {insufficient_data}"
+                )
+
+                csv_data = scored_data.to_csv(index=False).encode("utf-8")
+
+                st.download_button(
+                    label="Download Scored Leads (CSV)",
+                    data=csv_data,
+                    file_name="scored_business_leads.csv",
+                    mime="text/csv",
+                )
+
+        except Exception as error:
+            st.error(f"Unable to process the uploaded file: {error}")
+
+    else:
+        st.info(
+            "Upload a CSV or Excel file to begin lead scoring."
+        )
+
+        st.markdown(
+            """
+            **Required BANT columns:**
+
+            - `budget`
+            - `need`
+            - `decision_maker`
+            - `timeline`
+
+            You can also include company name, contact name, email,
+            industry, or other lead information.
+            """
+        )
 
 
 elif page == "Customer Support":
