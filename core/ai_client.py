@@ -74,7 +74,8 @@ STRICT FINANCIAL ACCURACY RULES:
 def chat_with_local_ai(
     prompt: str,
     model: str = DEFAULT_MODEL,
-    timeout: int = 600
+    timeout: int = 600,
+    system_prompt: str = SYSTEM_PROMPT
 ) -> str:
 
     if not isinstance(prompt, str) or not prompt.strip():
@@ -85,7 +86,7 @@ def chat_with_local_ai(
         "messages": [
             {
                 "role": "system",
-                "content": SYSTEM_PROMPT
+                "content": system_prompt
             },
             {
                 "role": "user",

@@ -67,6 +67,36 @@ class TestLeadScoring(unittest.TestCase):
         self.assertEqual(result["criteria_available"], 1)
         self.assertEqual(result["criteria_missing"], 3)
 
+    def test_missing_bant_fields_identification(self):
+        lead = {
+            "budget": "yes",
+            "need": None,
+            "decision_maker": None,
+            "timeline": None,
+        }
+
+        result = score_lead(lead)
+
+        self.assertEqual(
+            result["missing_bant_fields"],
+            ["need", "decision_maker", "timeline"],
+        )
+
+    def test_complete_lead_has_no_missing_fields(self):
+        lead = {
+            "budget": "yes",
+            "need": "yes",
+            "decision_maker": "yes",
+            "timeline": "within 3 months",
+        }
+
+        result = score_lead(lead)
+
+        self.assertEqual(
+            result["missing_bant_fields"],
+            [],
+        )
+
     def test_empty_lead_dataset(self):
         data = pd.DataFrame()
 

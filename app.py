@@ -348,7 +348,7 @@ if page == "Overview":
     col1, col2, col3 = st.columns(3)
 
     col1.metric("Business Modules", "3")
-    col2.metric("Active Modules", "1")
+    col2.metric("Active Modules", "2")
     col3.metric("AI Integration", "Manual Bridge")
 
     st.divider()
@@ -365,7 +365,7 @@ if page == "Overview":
                 "Analyze financial documents, spreadsheets "
                 "and business performance."
             )
-            st.success("Initial workspace available")
+            st.success("Completed")
 
         with st.container(border=True):
             st.subheader("📈 Business Development")
@@ -373,7 +373,7 @@ if page == "Overview":
                 "Analyze customer information, leads "
                 "and business opportunities."
             )
-            st.info("Planned for future development")
+            st.success("Completed")
 
     with col2:
 
@@ -383,7 +383,7 @@ if page == "Overview":
                 "Organize customer queries and prepare "
                 "AI-assisted responses."
             )
-            st.info("Planned for future development")
+            st.warning("In Development")
 
         with st.container(border=True):
             st.subheader("🤖 AI Integration Bridge")
@@ -855,8 +855,8 @@ financial research analysis.
 
 elif page == "Business Development":
 
+    from modules.business.lead_analysis import analyze_business_leads
     from modules.business.lead_scoring import score_leads
-
     st.title("📈 Business Development Intelligence")
     st.write(
         "Upload your lead data to calculate BANT-based lead scores "
@@ -985,8 +985,39 @@ elif page == "Business Development":
                     data=csv_data,
                     file_name="scored_business_leads.csv",
                     mime="text/csv",
-                )
+                    key="business_scored_leads_download",
+                ) 
+                st.subheader("6. AI Lead Analysis")
 
+                if st.button(
+                    "Generate AI Lead Analysis",
+                    key="generate_business_lead_analysis",
+                ):
+                    with st.spinner(
+                        "Local AI is analyzing your business leads..."
+                    ):
+                        try:
+                            analysis_result = analyze_business_leads(
+                                lead_data
+                            )
+
+                            st.session_state[
+                                "business_lead_ai_analysis"
+                            ] = analysis_result["ai_analysis"]
+
+                        except Exception as error:
+                            st.error(
+                                f"AI analysis failed: {error}"
+                            )
+
+                if st.session_state.get(
+                    "business_lead_ai_analysis"
+                ):
+                    st.markdown(
+                        st.session_state[
+                            "business_lead_ai_analysis"
+                        ]
+                    )
         except Exception as error:
             st.error(f"Unable to process the uploaded file: {error}")
 

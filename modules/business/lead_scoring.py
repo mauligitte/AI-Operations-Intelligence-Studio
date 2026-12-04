@@ -109,6 +109,7 @@ def score_lead(row):
         criteria_missing: number of unavailable BANT criteria
     """
     earned_points = 0
+    missing_fields = []
     available_criteria = 0
 
     for field in BANT_FIELDS:
@@ -122,6 +123,8 @@ def score_lead(row):
         if available:
             earned_points += points
             available_criteria += 1
+        else:
+            missing_fields.append(field)
 
     missing_criteria = len(BANT_FIELDS) - available_criteria
 
@@ -160,6 +163,7 @@ def score_lead(row):
         "data_confidence": confidence,
         "criteria_available": available_criteria,
         "criteria_missing": missing_criteria,
+                "missing_bant_fields": missing_fields,
     }
 
 
