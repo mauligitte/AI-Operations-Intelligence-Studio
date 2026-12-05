@@ -383,7 +383,7 @@ if page == "Overview":
                 "Organize customer queries and prepare "
                 "AI-assisted responses."
             )
-            st.warning("In Development")
+            st.success("Completed")
 
         with st.container(border=True):
             st.subheader("🤖 AI Integration Bridge")
