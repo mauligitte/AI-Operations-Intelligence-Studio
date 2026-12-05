@@ -47,7 +47,10 @@
 
     medium_priority_keywords = [
         "not working", "error", "failed",
-        "refund", "payment issue"
+        "refund", "payment issue",
+        "frustrated", "disappointed", "angry",
+        "unhappy", "terrible", "unacceptable",
+        "poor service", "bad experience"
     ]
 
     if any(word in text for word in high_priority_keywords):

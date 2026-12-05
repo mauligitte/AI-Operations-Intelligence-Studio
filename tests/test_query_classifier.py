@@ -32,3 +32,8 @@ def test_empty_query():
     result = classify_query("")
     assert result["category"] == "Unclassified"
     assert result["priority"] == "Unknown"
+def test_frustrated_customer_gets_medium_priority():
+    result = classify_query(
+        "I am frustrated and disappointed with the support."
+    )
+    assert result["priority"] == "Medium"

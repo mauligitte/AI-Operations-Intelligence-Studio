@@ -1043,16 +1043,101 @@ elif page == "Business Development":
 
 elif page == "Customer Support":
 
-    st.title("🎧 Customer Support Intelligence")
+    from modules.support.query_classifier import classify_query
+    from modules.support.sentiment_analysis import analyze_sentiment
 
-    st.info(
-        "This workspace is planned for a future release."
-    )
+    st.title("?? Customer Support Intelligence")
 
     st.write(
-        "Planned capabilities include query classification, "
-        "document-based information retrieval and response drafting."
+        "Analyze customer queries using automatic "
+        "classification, priority detection and sentiment analysis."
     )
+
+    st.subheader("1. Upload Customer Query Data")
+
+    uploaded_file = st.file_uploader(
+        "Upload CSV or Excel file",
+        type=["csv", "xlsx"],
+        key="support_query_upload"
+    )
+
+    if uploaded_file is not None:
+
+        try:
+            if uploaded_file.name.lower().endswith(".csv"):
+                df = pd.read_csv(uploaded_file)
+            else:
+                df = pd.read_excel(uploaded_file)
+
+            st.subheader("2. Data Preview")
+            st.dataframe(df, use_container_width=True)
+
+            if "query" not in df.columns:
+                st.error(
+                    "Required column 'query' was not found. "
+                    "Please upload a file containing a query column."
+                )
+
+            else:
+                results = df.copy()
+
+                classified = results["query"].apply(classify_query)
+
+                results["Category"] = classified.apply(
+                    lambda x: x["category"]
+                )
+
+                results["Priority"] = classified.apply(
+                    lambda x: x["priority"]
+                )
+
+                results["Sentiment"] = results["query"].apply(
+                    analyze_sentiment
+                )
+
+                st.subheader("3. Customer Query Analysis")
+                st.dataframe(results, use_container_width=True)
+
+                col1, col2, col3 = st.columns(3)
+
+                with col1:
+                    st.metric("Total Queries", len(results))
+
+                with col2:
+                    st.metric(
+                        "High Priority",
+                        (results["Priority"] == "High").sum()
+                    )
+
+                with col3:
+                    st.metric(
+                        "Negative Sentiment",
+                        (results["Sentiment"] == "Negative").sum()
+                    )
+
+                st.subheader("4. Query Category Distribution")
+                st.bar_chart(results["Category"].value_counts())
+
+                st.subheader("5. Customer Sentiment Distribution")
+                st.bar_chart(results["Sentiment"].value_counts())
+
+                csv_data = results.to_csv(index=False).encode("utf-8")
+
+                st.download_button(
+                    "Download Analysis Report",
+                    data=csv_data,
+                    file_name="customer_support_analysis.csv",
+                    mime="text/csv"
+                )
+
+        except Exception as e:
+            st.error(f"Unable to process file: {e}")
+
+    else:
+        st.info(
+            "Upload a customer query CSV or Excel file "
+            "to begin analysis."
+        )
 
 
 # ==========================================
