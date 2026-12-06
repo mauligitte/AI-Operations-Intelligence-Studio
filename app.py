@@ -5,6 +5,8 @@ from io import BytesIO
 from pypdf import PdfReader
 from modules.finance.metrics import calculate_financial_metrics
 from core.ai_client import chat_with_local_ai
+from modules.ai_bridge.prompt_builder import build_ai_prompt
+from modules.ai_bridge.report_validator import validate_ai_report
 
 # ==========================================
 # 1. APPLICATION CONFIGURATION
@@ -311,7 +313,8 @@ page = st.sidebar.radio(
         "Overview",
         "Financial Research",
         "Business Development",
-        "Customer Support"
+        "Customer Support",
+        "AI Integration Bridge"
     ]
 )
 
@@ -1137,6 +1140,124 @@ elif page == "Customer Support":
         st.info(
             "Upload a customer query CSV or Excel file "
             "to begin analysis."
+        )
+
+
+
+elif page == "AI Integration Bridge":
+
+    st.title("?? AI Integration Bridge")
+
+    st.write(
+        "Connect Python-generated analytical results with AI "
+        "for professional business insights and reporting."
+    )
+
+    st.info(
+        "Python remains the source of analytical calculations. "
+        "AI interprets the supplied results."
+    )
+
+    st.subheader("1. Select Analysis Domain")
+
+    domain = st.selectbox(
+        "Choose the analytical module",
+        [
+            "Financial Research",
+            "Business Development",
+            "Customer Support"
+        ],
+        key="bridge_domain"
+    )
+
+    st.subheader("2. Provide Analysis Data")
+
+    analysis_data = st.text_area(
+        "Paste Python-generated analysis, metrics or observations",
+        height=220,
+        placeholder="Paste your analytical results here...",
+        key="bridge_analysis_data"
+    )
+
+    st.subheader("3. Select AI Destination")
+
+    provider = st.radio(
+        "Choose how you want to use AI",
+        [
+            "Local Qwen3",
+            "ChatGPT",
+            "Claude"
+        ],
+        horizontal=True,
+        key="bridge_provider"
+    )
+
+    if st.button("Generate AI Analysis", type="primary"):
+
+        if not analysis_data.strip():
+            st.warning("Please provide analysis data first.")
+
+        else:
+            try:
+                prompt = build_ai_prompt(domain, analysis_data)
+
+                if provider == "Local Qwen3":
+
+                    with st.spinner("Generating analysis with local Qwen3..."):
+                        response = chat_with_local_ai(
+                            prompt,
+                            system_prompt=(
+                                "You are an analytical reporting assistant. "
+                                "Use only the supplied information. "
+                                "Preserve all Python-generated calculations "
+                                "and classifications exactly."
+                            )
+                        )
+
+                    st.session_state["bridge_ai_response"] = response
+
+                    warnings = validate_ai_report(
+                        domain,
+                        analysis_data,
+                        response
+                    )
+                    st.session_state["bridge_validation_warnings"] = warnings
+
+                    st.session_state.pop("bridge_generated_prompt", None)
+
+                else:
+                    st.session_state["bridge_generated_prompt"] = prompt
+                    st.session_state.pop("bridge_ai_response", None)
+                    st.session_state.pop("bridge_validation_warnings", None)
+
+            except Exception as e:
+                st.error(f"Unable to generate analysis: {e}")
+
+    if st.session_state.get("bridge_ai_response"):
+
+        st.subheader("4. AI-Generated Analysis")
+        st.markdown(st.session_state["bridge_ai_response"])
+
+        warnings = st.session_state.get("bridge_validation_warnings", [])
+
+        if warnings:
+            st.warning("Potential unsupported claims detected:")
+            for warning in warnings:
+                st.write(f"- {warning}")
+        else:
+            st.success("No predefined unsupported-claim patterns detected.")
+
+    if st.session_state.get("bridge_generated_prompt"):
+
+        st.subheader("4. Copy-Ready AI Prompt")
+
+        st.write(
+            f"Copy this prompt and paste it into {provider}."
+        )
+
+        st.code(
+            st.session_state["bridge_generated_prompt"],
+            language="text"
         )
 
 
