@@ -28,32 +28,53 @@ st.markdown(
     """
     <style>
         .block-container {
-            padding-top: 2rem;
+            padding-top: 1.5rem;
             padding-bottom: 3rem;
+            max-width: 1400px;
         }
-
         .hero {
-            padding: 1.8rem;
-            border: 1px solid rgba(128, 128, 128, 0.3);
-            border-radius: 16px;
+            padding: 2.2rem;
+            border: 1px solid rgba(128, 128, 128, 0.25);
+            border-radius: 20px;
             margin-bottom: 1.5rem;
+            background: linear-gradient(120deg, rgba(49, 91, 160, 0.16), rgba(30, 160, 140, 0.08));
         }
-
         .hero-label {
-            font-size: 0.85rem;
-            font-weight: 600;
-            letter-spacing: 1px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 2px;
             text-transform: uppercase;
-            opacity: 0.7;
+            opacity: 0.75;
         }
-
         .hero h1 {
-            margin-top: 0.6rem;
-            margin-bottom: 0.5rem;
+            margin-top: 0.7rem;
+            margin-bottom: 0.6rem;
+            font-size: clamp(2rem, 4vw, 3rem);
+            font-weight: 750;
         }
-
+        .hero-description {
+            font-size: 1.05rem;
+            max-width: 760px;
+            opacity: 0.82;
+            line-height: 1.6;
+        }
+        .section-heading {
+            font-size: 1.35rem;
+            font-weight: 700;
+            margin-top: 1.2rem;
+            margin-bottom: 0.3rem;
+        }
+        div[data-testid="stMetric"] {
+            padding: 1rem;
+            border: 1px solid rgba(128, 128, 128, 0.22);
+            border-radius: 14px;
+            background: rgba(128, 128, 128, 0.045);
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            border-radius: 15px;
+        }
         .muted {
-            opacity: 0.7;
+            opacity: 0.72;
         }
     </style>
     """,
@@ -320,10 +341,10 @@ page = st.sidebar.radio(
 
 st.sidebar.divider()
 
-st.sidebar.success("Development Environment Active")
+st.sidebar.success("All Workspaces Completed")
 
 st.sidebar.caption(
-    "Version 0.1 | Initial Development"
+    "Portfolio Build | Version 1.0"
 )
 
 
@@ -333,68 +354,80 @@ st.sidebar.caption(
 
 if page == "Overview":
 
-    st.caption("AI-POWERED BUSINESS INTELLIGENCE")
-
-    st.title("AI Operations Intelligence Studio")
-
-    st.write(
-        "Transform complex business data into meaningful insights "
-        "using artificial intelligence, analytics and automation."
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="hero-label">AI-powered business intelligence</div>
+            <h1>AI Operations Intelligence Studio</h1>
+            <div class="hero-description">
+                Turn business and financial data into structured insights
+                with practical analytics and AI-assisted reporting.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
     )
 
     st.markdown(
-        "**Build Smart. Think Different. Work Beyond Limits.**"
+        '<div class="section-heading">Platform at a Glance</div>',
+        unsafe_allow_html=True
     )
-
-    st.subheader("Platform Overview")
+    st.caption("A unified workspace for analysis, decision support and reporting.")
 
     col1, col2, col3 = st.columns(3)
-
     col1.metric("Business Modules", "3")
-    col2.metric("Active Modules", "2")
-    col3.metric("AI Integration", "Manual Bridge")
+    col2.metric("Completed Workspaces", "4 / 4")
+    col3.metric("AI Assistance", "Local + Prompt")
 
     st.divider()
 
-    st.subheader("Available Workspaces")
+    st.markdown(
+        '<div class="section-heading">Explore Workspaces</div>',
+        unsafe_allow_html=True
+    )
+    st.caption("Choose a workspace from the sidebar to get started.")
 
     col1, col2 = st.columns(2)
 
     with col1:
-
         with st.container(border=True):
-            st.subheader("📊 Financial Research")
+            st.subheader("?? Financial Research")
             st.write(
-                "Analyze financial documents, spreadsheets "
-                "and business performance."
+                "Analyze financial documents and spreadsheets, "
+                "calculate key performance indicators and prepare reports."
             )
             st.success("Completed")
 
         with st.container(border=True):
-            st.subheader("📈 Business Development")
+            st.subheader("?? Business Development")
             st.write(
-                "Analyze customer information, leads "
-                "and business opportunities."
+                "Evaluate business leads with BANT-based scoring, "
+                "priorities and structured recommendations."
             )
             st.success("Completed")
 
     with col2:
-
         with st.container(border=True):
-            st.subheader("🎧 Customer Support")
+            st.subheader("?? Customer Support")
             st.write(
-                "Organize customer queries and prepare "
-                "AI-assisted responses."
+                "Classify customer queries, identify sentiment "
+                "and organize support priorities."
             )
             st.success("Completed")
 
         with st.container(border=True):
-            st.subheader("🤖 AI Integration Bridge")
+            st.subheader("?? AI Integration Bridge")
             st.write(
-                "Connect application workflows with "
-                "ChatGPT and Claude through manual prompts."
+                "Use local Qwen3 for AI analysis or create "
+                "copy-ready prompts for ChatGPT and Claude."
             )
-            st.info("Under development")
+            st.success("Completed")
+
+    st.divider()
+    st.caption(
+        "Python handles calculations; AI assists with interpretation "
+        "and reporting."
+    )
 
 elif page == "Financial Research":
 
@@ -1146,19 +1179,28 @@ elif page == "Customer Support":
 
 elif page == "AI Integration Bridge":
 
-    st.title("?? AI Integration Bridge")
-
-    st.write(
-        "Connect Python-generated analytical results with AI "
-        "for professional business insights and reporting."
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="hero-label">AI-assisted reporting workspace</div>
+            <h1>AI Integration Bridge</h1>
+            <div class="hero-description">
+                Connect Python-generated analysis with AI tools to produce
+                clear, structured business insights.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
     )
 
     st.info(
-        "Python remains the source of analytical calculations. "
-        "AI interprets the supplied results."
+        "Analytical calculations remain Python-controlled. "
+        "AI assists with interpretation and reporting. "
+        "ChatGPT and Claude use copy-ready prompts; Local Qwen3 "
+        "runs through your local Ollama setup."
     )
 
-    st.subheader("1. Select Analysis Domain")
+    st.markdown("### 1. Select Analysis Domain")
 
     domain = st.selectbox(
         "Choose the analytical module",
@@ -1170,7 +1212,7 @@ elif page == "AI Integration Bridge":
         key="bridge_domain"
     )
 
-    st.subheader("2. Provide Analysis Data")
+    st.markdown("### 2. Provide Analysis Data")
 
     analysis_data = st.text_area(
         "Paste Python-generated analysis, metrics or observations",
@@ -1179,7 +1221,7 @@ elif page == "AI Integration Bridge":
         key="bridge_analysis_data"
     )
 
-    st.subheader("3. Select AI Destination")
+    st.markdown("### 3. Select AI Destination")
 
     provider = st.radio(
         "Choose how you want to use AI",
@@ -1235,8 +1277,11 @@ elif page == "AI Integration Bridge":
 
     if st.session_state.get("bridge_ai_response"):
 
-        st.subheader("4. AI-Generated Analysis")
-        st.markdown(st.session_state["bridge_ai_response"])
+        st.divider()
+        st.markdown("### 4. AI-Generated Analysis")
+
+        with st.container(border=True):
+            st.markdown(st.session_state["bridge_ai_response"])
 
         warnings = st.session_state.get("bridge_validation_warnings", [])
 
@@ -1249,7 +1294,8 @@ elif page == "AI Integration Bridge":
 
     if st.session_state.get("bridge_generated_prompt"):
 
-        st.subheader("4. Copy-Ready AI Prompt")
+        st.divider()
+        st.markdown("### 4. Copy-Ready AI Prompt")
 
         st.write(
             f"Copy this prompt and paste it into {provider}."
@@ -1269,5 +1315,5 @@ st.divider()
 
 st.caption(
     "AI Operations Intelligence Studio | "
-    "Initial Prototype v0.1 | Built with Python and Streamlit"
+    "Portfolio Build v1.0 | Python ? Streamlit ? Ollama ? Pandas"
 )
