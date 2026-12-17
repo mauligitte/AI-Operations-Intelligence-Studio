@@ -1,5 +1,10 @@
 import json
 
+MAX_PROMPT_CHARS = 20_000
+MAX_RESPONSE_BYTES = 1_000_000
+DEFAULT_TIMEOUT_SECONDS = 90
+MAX_TIMEOUT_SECONDS = 120
+
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
@@ -74,12 +79,19 @@ STRICT FINANCIAL ACCURACY RULES:
 def chat_with_local_ai(
     prompt: str,
     model: str = DEFAULT_MODEL,
-    timeout: int = 600,
+    timeout: int = DEFAULT_TIMEOUT_SECONDS,
     system_prompt: str = SYSTEM_PROMPT
 ) -> str:
 
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Prompt cannot be empty.")
+    if len(prompt) > MAX_PROMPT_CHARS:
+        raise ValueError(f"Prompt exceeds the {MAX_PROMPT_CHARS:,} character limit.")
+    if not isinstance(timeout, (int, float)) or timeout <= 0:
+        raise ValueError("Timeout must be a positive number.")
+    timeout = min(float(timeout), MAX_TIMEOUT_SECONDS)
+    if not isinstance(system_prompt, str) or len(system_prompt) > MAX_PROMPT_CHARS:
+        raise ValueError("System prompt is invalid or too long.")
 
     payload = {
         "model": model,
@@ -113,19 +125,15 @@ def chat_with_local_ai(
 
         with urlopen(request, timeout=timeout) as response:
 
-            result = json.loads(
-                response.read().decode("utf-8")
-            )
+            response_bytes = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(response_bytes) > MAX_RESPONSE_BYTES:
+                raise RuntimeError("Ollama response exceeded the allowed size.")
+            result = json.loads(response_bytes.decode("utf-8"))
 
     except HTTPError as error:
 
-        details = error.read().decode(
-            "utf-8",
-            errors="replace"
-        )
-
         raise RuntimeError(
-            f"Ollama API error ({error.code}): {details}"
+            f"Ollama returned an HTTP error (status {error.code})."
         ) from error
 
     except URLError as error:
@@ -148,9 +156,15 @@ def chat_with_local_ai(
             "Ollama returned an invalid JSON response."
         ) from error
 
+    if not isinstance(result, dict):
+        raise RuntimeError("Ollama returned an invalid response structure.")
     message = result.get("message", {})
-
-    answer = message.get("content", "").strip()
+    if not isinstance(message, dict):
+        raise RuntimeError("Ollama returned an invalid message structure.")
+    content = message.get("content", "")
+    if not isinstance(content, str):
+        raise RuntimeError("Ollama returned an invalid response content.")
+    answer = content.strip()
 
     if "</think>" in answer:
         answer = answer.rsplit("</think>", 1)[-1].strip()

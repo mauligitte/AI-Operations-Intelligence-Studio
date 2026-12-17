@@ -1,10 +1,12 @@
-import streamlit as st
-import pandas as pd 
-from io import BytesIO
+import logging
+import os
 
-from pypdf import PdfReader
+import streamlit as st
+import pandas as pd
+from io import BytesIO
 from modules.finance.metrics import calculate_financial_metrics
 from core.ai_client import chat_with_local_ai
+from core.security import read_uploaded_csv, read_uploaded_excel, read_uploaded_dataframe, read_uploaded_pdf
 from modules.ai_bridge.prompt_builder import build_ai_prompt
 from modules.ai_bridge.report_validator import validate_ai_report
 
@@ -18,6 +20,14 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+logger = logging.getLogger(__name__)
+try:
+    LOCAL_AI_ENABLED = str(
+        st.secrets.get("LOCAL_AI_ENABLED", os.getenv("LOCAL_AI_ENABLED", "true"))
+    ).strip().lower() in {"1", "true", "yes", "on"}
+except Exception:
+    LOCAL_AI_ENABLED = os.getenv("LOCAL_AI_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
 
 
 # ==========================================
@@ -311,11 +321,9 @@ def render_financial_analysis(data, button_key):
                 key=f"download_{button_key}",
                 on_click="ignore"
             )
-        except (ValueError, KeyError) as error:
-
-            st.error(
-                f"Financial analysis error: {error}"
-            )
+        except (ValueError, KeyError):
+            logging.exception("Financial analysis failed")
+            st.error("Financial analysis could not be completed. Please check the uploaded data and try again.")
 # ==========================================
 # 3. SIDEBAR NAVIGATION
 # ==========================================
@@ -477,7 +485,7 @@ elif page == "Financial Research":
 
             try:
 
-                df = pd.read_csv(uploaded_file)
+                df = read_uploaded_csv(uploaded_file)
 
                 st.subheader("Data Preview")
 
@@ -513,9 +521,9 @@ elif page == "Financial Research":
                         df,
                         "calculate_csv_metrics"
                     )
-            except Exception as error:
-
-                st.error(f"Unable to process CSV: {error}")
+            except Exception:
+                logger.exception("Financial CSV processing failed")
+                st.error("Unable to process this CSV. Check the file format and upload limits.")
 
         # ----------------------------------
         # EXCEL PROCESSING
@@ -525,10 +533,7 @@ elif page == "Financial Research":
 
             try:
 
-                df = pd.read_excel(
-                    uploaded_file,
-                    engine="openpyxl"
-                )
+                df = read_uploaded_excel(uploaded_file)
 
                 st.subheader("Excel Data Preview")
 
@@ -566,9 +571,9 @@ elif page == "Financial Research":
                         "Currently, the first worksheet is processed."
                     )
 
-            except Exception as error:
-
-                st.error(f"Unable to process Excel file: {error}")
+            except Exception:
+                logger.exception("Financial Excel processing failed")
+                st.error("Unable to process this Excel file. Check the file format and upload limits.")
 
         # ----------------------------------
         # PDF PROCESSING
@@ -578,7 +583,7 @@ elif page == "Financial Research":
 
             try:
 
-                reader = PdfReader(uploaded_file)
+                reader = read_uploaded_pdf(uploaded_file)
 
                 page_count = len(reader.pages)
 
@@ -600,7 +605,7 @@ elif page == "Financial Research":
 
                     extracted_pages.append(text)
 
-                full_text = "\n".join(extracted_pages)
+                full_text = "\n".join(extracted_pages)[:200_000]
 
                 if not full_text.strip():
 
@@ -626,9 +631,9 @@ elif page == "Financial Research":
                         "Showing up to the first 5,000 characters."
                     )
 
-            except Exception as error:
-
-                st.error(f"Unable to process PDF: {error}")
+            except Exception:
+                logger.exception("Financial PDF processing failed")
+                st.error("Unable to process this PDF. Check that it is valid, unencrypted and within the upload limits.")
        # ==========================================
     # LOCAL AI RESEARCH ASSISTANT
     # ==========================================
@@ -636,6 +641,8 @@ elif page == "Financial Research":
     st.divider()
 
     st.header("🤖 Local AI Research Assistant")
+    if not LOCAL_AI_ENABLED:
+        st.info("Local Qwen3 is disabled in this hosted deployment. Use the AI Integration Bridge to create a ChatGPT or Claude prompt.")
 
     st.caption(
         "Powered by Qwen3 4B Instruct through local Ollama."
@@ -707,7 +714,8 @@ elif page == "Financial Research":
                 "Example: Analyze my company's profitability "
                 "and explain the revenue trends."
             ),
-            height=120
+            height=120,
+            max_chars=4_000,
         )
 
         submitted = st.form_submit_button(
@@ -853,7 +861,9 @@ Provide a structured, concise and professional
 financial research analysis.
 """
 
-                if ai_request:
+                if ai_request and not LOCAL_AI_ENABLED:
+                    st.warning("Local Qwen3 is disabled in this deployment.")
+                elif ai_request:
 
                     st.session_state.local_ai_response = ""
 
@@ -865,13 +875,10 @@ financial research analysis.
                             chat_with_local_ai(ai_request)
                         )
 
-            except (RuntimeError, ValueError) as error:
-
+            except (RuntimeError, ValueError):
+                logger.exception("Financial local AI request failed")
                 st.session_state.local_ai_response = ""
-
-                st.error(
-                    f"AI Assistant Error: {error}"
-                )
+                st.error("The local AI assistant could not complete this request. Please try again.")
 
     # DISPLAY AI RESPONSE
 
@@ -882,7 +889,8 @@ financial research analysis.
         st.subheader("AI Generated Financial Insights")
 
         st.markdown(
-            st.session_state.local_ai_response
+            st.session_state.local_ai_response,
+            unsafe_allow_html=False,
         )
 
 # ==========================================
@@ -911,9 +919,9 @@ elif page == "Business Development":
 
         try:
             if uploaded_file.name.lower().endswith(".csv"):
-                lead_data = pd.read_csv(uploaded_file)
+                lead_data = read_uploaded_dataframe(uploaded_file)
             else:
-                lead_data = pd.read_excel(uploaded_file)
+                lead_data = read_uploaded_dataframe(uploaded_file)
 
             if lead_data.empty:
                 st.warning("The uploaded file contains no lead records.")
@@ -1025,7 +1033,7 @@ elif page == "Business Development":
                 ) 
                 st.subheader("6. AI Lead Analysis")
 
-                if st.button(
+                if LOCAL_AI_ENABLED and st.button(
                     "Generate AI Lead Analysis",
                     key="generate_business_lead_analysis",
                 ):
@@ -1041,21 +1049,23 @@ elif page == "Business Development":
                                 "business_lead_ai_analysis"
                             ] = analysis_result["ai_analysis"]
 
-                        except Exception as error:
-                            st.error(
-                                f"AI analysis failed: {error}"
-                            )
+                        except Exception:
+                            logger.exception("Business lead AI analysis failed")
+                            st.error("AI analysis could not be completed. Please try again.")
+
+                if not LOCAL_AI_ENABLED:
+                    st.info("Local Qwen3 lead analysis is disabled in this hosted deployment.")
 
                 if st.session_state.get(
                     "business_lead_ai_analysis"
                 ):
                     st.markdown(
-                        st.session_state[
-                            "business_lead_ai_analysis"
-                        ]
+                        st.session_state["business_lead_ai_analysis"],
+                        unsafe_allow_html=False,
                     )
-        except Exception as error:
-            st.error(f"Unable to process the uploaded file: {error}")
+        except Exception:
+            logger.exception("Business lead file processing failed")
+            st.error("Unable to process this file. Check the format and upload limits.")
 
     else:
         st.info(
@@ -1101,9 +1111,9 @@ elif page == "Customer Support":
 
         try:
             if uploaded_file.name.lower().endswith(".csv"):
-                df = pd.read_csv(uploaded_file)
+                df = read_uploaded_dataframe(uploaded_file)
             else:
-                df = pd.read_excel(uploaded_file)
+                df = read_uploaded_dataframe(uploaded_file)
 
             st.subheader("2. Data Preview")
             st.dataframe(df, use_container_width=True)
@@ -1166,8 +1176,9 @@ elif page == "Customer Support":
                     mime="text/csv"
                 )
 
-        except Exception as e:
-            st.error(f"Unable to process file: {e}")
+        except Exception:
+            logger.exception("Customer support file processing failed")
+            st.error("Unable to process this file. Check the format and upload limits.")
 
     else:
         st.info(
@@ -1218,18 +1229,15 @@ elif page == "AI Integration Bridge":
         "Paste Python-generated analysis, metrics or observations",
         height=220,
         placeholder="Paste your analytical results here...",
-        key="bridge_analysis_data"
+        key="bridge_analysis_data",
+        max_chars=12_000,
     )
 
     st.markdown("### 3. Select AI Destination")
 
     provider = st.radio(
         "Choose how you want to use AI",
-        [
-            "Local Qwen3",
-            "ChatGPT",
-            "Claude"
-        ],
+        (["Local Qwen3"] if LOCAL_AI_ENABLED else []) + ["ChatGPT", "Claude"],
         horizontal=True,
         key="bridge_provider"
     )
@@ -1238,7 +1246,8 @@ elif page == "AI Integration Bridge":
 
         if not analysis_data.strip():
             st.warning("Please provide analysis data first.")
-
+        elif len(analysis_data) > 12_000:
+            st.warning("Please keep the analysis input within 12,000 characters.")
         else:
             try:
                 prompt = build_ai_prompt(domain, analysis_data)
@@ -1272,8 +1281,9 @@ elif page == "AI Integration Bridge":
                     st.session_state.pop("bridge_ai_response", None)
                     st.session_state.pop("bridge_validation_warnings", None)
 
-            except Exception as e:
-                st.error(f"Unable to generate analysis: {e}")
+            except Exception:
+                logger.exception("AI bridge generation failed")
+                st.error("AI analysis could not be generated. Please try again.")
 
     if st.session_state.get("bridge_ai_response"):
 
@@ -1281,7 +1291,7 @@ elif page == "AI Integration Bridge":
         st.markdown("### 4. AI-Generated Analysis")
 
         with st.container(border=True):
-            st.markdown(st.session_state["bridge_ai_response"])
+            st.markdown(st.session_state["bridge_ai_response"], unsafe_allow_html=False)
 
         warnings = st.session_state.get("bridge_validation_warnings", [])
 
